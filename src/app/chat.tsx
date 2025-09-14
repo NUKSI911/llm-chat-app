@@ -1,0 +1,135 @@
+"use client";
+
+import { ChatMessage } from "~/components/chat-message";
+import { SignInModal } from "~/components/sign-in-modal";
+import { useChat } from "@ai-sdk/react";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+
+interface ChatProps {
+  userName: string;
+  isAuthenticated: boolean;
+}
+
+export const ChatPage = ({ userName, isAuthenticated }: ChatProps) => {
+  const [showSignInModal, setShowSignInModal] = useState(false);
+  
+  const {
+    messages,
+    input,
+    handleInputChange,
+    handleSubmit: originalHandleSubmit,
+    isLoading,
+  } = useChat() as unknown as {
+    messages: Array<any>;
+    input: string;
+    handleInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    handleSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+    isLoading: boolean;
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    
+    if (!isAuthenticated) {
+      setShowSignInModal(true);
+      return;
+    }
+    
+    originalHandleSubmit(e);
+  };
+
+  const getMessageParts = (message: any) => {
+    // If the message has parts, use them directly
+    if (message?.parts && Array.isArray(message.parts)) {
+      return message.parts;
+    }
+    
+    // Fallback for messages that only have content (legacy format)
+    if (typeof message?.content === "string") {
+      return [{ type: "text", text: message.content }];
+    }
+    
+    if (Array.isArray(message?.content)) {
+      return message.content.map((part: any) => {
+        if (part?.type === "text") {
+          return { type: "text", text: part.text };
+        }
+        return part;
+      });
+    }
+    
+    return [];
+  };
+
+  return (
+    <>
+      <div className="flex flex-1 flex-col">
+        <div
+          className="mx-auto w-full max-w-[65ch] flex-1 overflow-y-auto p-4 scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600 hover:scrollbar-thumb-gray-500"
+          role="log"
+          aria-label="Chat messages"
+        >
+          {!isAuthenticated && messages.length === 0 && (
+            <div className="flex h-full items-center justify-center">
+              <div className="text-center">
+                <h3 className="mb-2 text-lg font-medium text-gray-300">
+                  Welcome to AI Chat
+                </h3>
+                <p className="mb-4 text-gray-400">
+                  Sign in to start a conversation with AI
+                </p>
+                <button
+                  onClick={() => setShowSignInModal(true)}
+                  className="rounded bg-[#5865F2] px-4 py-2 text-white hover:bg-[#4752C4] focus:outline-none focus:ring-2 focus:ring-blue-400"
+                >
+                  Sign in with Discord
+                </button>
+              </div>
+            </div>
+          )}
+          {messages.map((message: any, index: number) => {
+            return (
+              <ChatMessage
+                key={index}
+                parts={getMessageParts(message)}
+                role={message.role}
+                userName={userName}
+              />
+            );
+          })}
+        </div>
+
+        <div className="border-t border-gray-700">
+          <form
+            onSubmit={handleSubmit}
+            className="mx-auto max-w-[65ch] p-4"
+          >
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={handleInputChange}
+                placeholder={isAuthenticated ? "Say something..." : "Sign in to start chatting..."}
+                autoFocus
+                aria-label="Chat input"
+                className="flex-1 rounded border border-gray-700 bg-gray-800 p-2 text-gray-200 placeholder-gray-400 focus:border-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="rounded bg-gray-700 px-4 py-2 text-white hover:bg-gray-600 focus:border-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 disabled:hover:bg-gray-700"
+              >
+                {isLoading ? <Loader2 className="size-4 animate-spin" /> : "Send"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <SignInModal 
+        isOpen={showSignInModal} 
+        onClose={() => setShowSignInModal(false)} 
+      />
+    </>
+  );
+};
